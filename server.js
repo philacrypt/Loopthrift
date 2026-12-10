@@ -6,8 +6,27 @@ const { promisify } = require("node:util");
 
 const scrypt = promisify(crypto.scrypt);
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, "data");
-const UPLOAD_DIR = path.join(ROOT, "assets", "uploads");
+
+function loadEnvFile() {
+    const envPath = path.join(ROOT, ".env");
+    if (!fs.existsSync(envPath)) return;
+    for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+        const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
+        if (match && !Object.prototype.hasOwnProperty.call(process.env, match[1])) {
+            process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
+        }
+    }
+}
+
+loadEnvFile();
+
+const DEFAULT_DATA_DIR = path.join(ROOT, "data");
+const DEFAULT_UPLOAD_DIR = path.join(ROOT, "assets", "uploads");
+const DATA_DIR = path.resolve(process.env.DATA_DIR || DEFAULT_DATA_DIR);
+const UPLOAD_DIR = path.resolve(
+    process.env.UPLOAD_DIR ||
+    (process.env.DATA_DIR ? path.join(DATA_DIR, "uploads") : DEFAULT_UPLOAD_DIR)
+);
 const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const SESSION_COOKIE = "loopthrift_admin";
@@ -28,19 +47,6 @@ const MIME_TYPES = {
 const sessions = new Map();
 const loginAttempts = new Map();
 
-function loadEnvFile() {
-    const envPath = path.join(ROOT, ".env");
-    if (!fs.existsSync(envPath)) return;
-    for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
-        const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
-        if (match && !Object.prototype.hasOwnProperty.call(process.env, match[1])) {
-            process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
-        }
-    }
-}
-
-loadEnvFile();
-
 if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 12) {
     console.error("Set ADMIN_PASSWORD to a unique password of at least 12 characters in .env.");
     process.exit(1);
@@ -58,8 +64,30 @@ const expectedPasswordHash = crypto.scryptSync(
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-if (!fs.existsSync(PRODUCTS_FILE)) fs.writeFileSync(PRODUCTS_FILE, "[]\n");
-if (!fs.existsSync(ORDERS_FILE)) fs.writeFileSync(ORDERS_FILE, "[]\n");
+
+function initializeJsonFile(filePath, bundledFilePath) {
+    if (fs.existsSync(filePath)) return;
+    if (path.resolve(filePath) !== path.resolve(bundledFilePath) && fs.existsSync(bundledFilePath)) {
+        fs.copyFileSync(bundledFilePath, filePath);
+        return;
+    }
+    fs.writeFileSync(filePath, "[]\n", { flag: "wx" });
+}
+
+function copyMissingUploads(sourceDir, destinationDir) {
+    if (path.resolve(sourceDir) === path.resolve(destinationDir) || !fs.existsSync(sourceDir)) return;
+    for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const destination = path.join(destinationDir, entry.name);
+        if (!fs.existsSync(destination)) {
+            fs.copyFileSync(path.join(sourceDir, entry.name), destination);
+        }
+    }
+}
+
+initializeJsonFile(PRODUCTS_FILE, path.join(DEFAULT_DATA_DIR, "products.json"));
+initializeJsonFile(ORDERS_FILE, path.join(DEFAULT_DATA_DIR, "orders.json"));
+copyMissingUploads(DEFAULT_UPLOAD_DIR, UPLOAD_DIR);
 
 function sendJson(res, status, data, headers = {}) {
     res.writeHead(status, {
@@ -222,11 +250,19 @@ function serveStatic(req, res, pathname) {
         return;
     }
     if (requested === "/admin/") requested += "admin.html";
-    const filePath = path.resolve(ROOT, `.${requested}`);
-    const relative = path.relative(ROOT, filePath);
+    const uploadPrefix = "/assets/uploads/";
+    const isUpload = requested.startsWith(uploadPrefix);
+    const fileRoot = isUpload ? UPLOAD_DIR : ROOT;
+    const filePath = path.resolve(
+        fileRoot,
+        isUpload ? requested.slice(uploadPrefix.length) : `.${requested}`
+    );
+    const relative = path.relative(fileRoot, filePath);
     if (relative.startsWith("..") || path.isAbsolute(relative) ||
-        relative === "server.js" || relative === "package.json" ||
-        relative.startsWith(`data${path.sep}`)) {
+        (!isUpload && (
+            relative === "server.js" || relative === "package.json" ||
+            relative.startsWith(`data${path.sep}`)
+        ))) {
         res.writeHead(404).end("Not found");
         return;
     }
@@ -411,7 +447,7 @@ async function handleApi(req, res, url) {
                 const [removed] = products.splice(index, 1);
                 writeProducts(products);
                 if (removed.image && removed.image.startsWith("/assets/uploads/")) {
-                    fs.rmSync(path.join(ROOT, removed.image.slice(1)), { force: true });
+                    fs.rmSync(path.join(UPLOAD_DIR, path.basename(removed.image)), { force: true });
                 }
                 return sendJson(res, 200, { deleted: true });
             }
