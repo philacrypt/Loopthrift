@@ -9,6 +9,7 @@ const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, "data");
 const UPLOAD_DIR = path.join(ROOT, "assets", "uploads");
 const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
+const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const SESSION_COOKIE = "loopthrift_admin";
 const SESSION_LIFETIME = 12 * 60 * 60 * 1000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -58,6 +59,7 @@ const expectedPasswordHash = crypto.scryptSync(
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 if (!fs.existsSync(PRODUCTS_FILE)) fs.writeFileSync(PRODUCTS_FILE, "[]\n");
+if (!fs.existsSync(ORDERS_FILE)) fs.writeFileSync(ORDERS_FILE, "[]\n");
 
 function sendJson(res, status, data, headers = {}) {
     res.writeHead(status, {
@@ -98,6 +100,24 @@ function writeProducts(products) {
     const temporaryFile = `${PRODUCTS_FILE}.${crypto.randomUUID()}.tmp`;
     fs.writeFileSync(temporaryFile, JSON.stringify(products, null, 2));
     fs.renameSync(temporaryFile, PRODUCTS_FILE);
+}
+
+function readOrders() {
+    return JSON.parse(fs.readFileSync(ORDERS_FILE, "utf8"));
+}
+
+function writeOrders(orders) {
+    const temporaryFile = `${ORDERS_FILE}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temporaryFile, JSON.stringify(orders, null, 2));
+    fs.renameSync(temporaryFile, ORDERS_FILE);
+}
+
+function reservedProductIds(orders) {
+    return new Set(
+        orders
+            .filter(order => order.status !== "cancelled")
+            .flatMap(order => order.items.map(item => item.id))
+    );
 }
 
 function parseCookies(header = "") {
@@ -201,7 +221,7 @@ function serveStatic(req, res, pathname) {
         res.writeHead(301, { Location: "/admin/" }).end();
         return;
     }
-    if (requested === "/admin/") requested += "index.html";
+    if (requested === "/admin/") requested += "admin.html";
     const filePath = path.resolve(ROOT, `.${requested}`);
     const relative = path.relative(ROOT, filePath);
     if (relative.startsWith("..") || path.isAbsolute(relative) ||
@@ -220,8 +240,11 @@ function serveStatic(req, res, pathname) {
             res.writeHead(404).end("Not found");
             return;
         }
+        const extension = path.extname(filePath).toLowerCase();
         res.writeHead(200, {
-            "Cache-Control": path.extname(filePath) === ".html" ? "no-cache" : "public, max-age=3600",
+            "Cache-Control": [".jpg", ".jpeg", ".png", ".svg", ".webp"].includes(extension)
+                ? "public, max-age=3600"
+                : "no-cache",
             "Content-Length": stat.size,
             "Content-Type": contentType
         });
@@ -233,7 +256,67 @@ function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
     const pathname = url.pathname;
     if (req.method === "GET" && pathname === "/api/products") {
-        return sendJson(res, 200, readProducts().filter(item => item.available));
+        const reserved = reservedProductIds(readOrders());
+        return sendJson(res, 200, readProducts().filter(item => item.available && !reserved.has(item.id)));
+    }
+    if (req.method === "POST" && pathname === "/api/orders") {
+        if (!checkSameOrigin(req)) return sendJson(res, 403, { error: "Request origin rejected." });
+        const body = await readJson(req, 64 * 1024);
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return sendJson(res, 400, { error: "Invalid order request." });
+        }
+        const customer = body.customer && typeof body.customer === "object" ? body.customer : {};
+        const name = typeof customer.name === "string" ? customer.name.trim() : "";
+        const phone = typeof customer.phone === "string" ? customer.phone.trim() : "";
+        const address = typeof customer.address === "string" ? customer.address.trim() : "";
+        const notes = typeof customer.notes === "string" ? customer.notes.trim() : "";
+        if (!name || name.length > 100) {
+            return sendJson(res, 400, { error: "Enter your name (up to 100 characters)." });
+        }
+        if (!/^[+0-9()\-\s]{7,24}$/.test(phone) || phone.replace(/\D/g, "").length < 7) {
+            return sendJson(res, 400, { error: "Enter a valid phone number." });
+        }
+        if (!address || address.length > 500) {
+            return sendJson(res, 400, { error: "Enter a delivery address (up to 500 characters)." });
+        }
+        if (notes.length > 500) {
+            return sendJson(res, 400, { error: "Order notes must be 500 characters or less." });
+        }
+        if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) {
+            return sendJson(res, 400, { error: "Your order must contain between 1 and 20 items." });
+        }
+        const itemIds = body.items.map(item => item && item.id);
+        if (itemIds.some(id => typeof id !== "string" || !id) || new Set(itemIds).size !== itemIds.length) {
+            return sendJson(res, 400, { error: "Your cart contains an invalid or duplicate item." });
+        }
+        const products = readProducts();
+        const reserved = reservedProductIds(readOrders());
+        const selectedProducts = itemIds.map(id => products.find(product => product.id === id));
+        if (selectedProducts.some(product => !product || !product.available || reserved.has(product.id))) {
+            return sendJson(res, 409, { error: "One or more items are no longer available. Refresh your cart and try again." });
+        }
+
+        const order = {
+            id: crypto.randomUUID(),
+            reference: crypto.randomBytes(4).toString("hex").toUpperCase(),
+            createdAt: new Date().toISOString(),
+            status: "pending",
+            customer: { name, phone, address, notes },
+            items: selectedProducts.map(product => ({
+                id: product.id,
+                name: product.name,
+                price: product.price
+            })),
+            subtotal: selectedProducts.reduce((sum, product) => sum + product.price, 0)
+        };
+        const orders = readOrders();
+        orders.unshift(order);
+        writeOrders(orders);
+        return sendJson(res, 201, {
+            reference: order.reference,
+            status: order.status,
+            subtotal: order.subtotal
+        });
     }
     if (req.method === "GET" && pathname === "/api/admin/session") {
         return sendJson(res, 200, { authenticated: Boolean(currentSession(req)) });
@@ -271,7 +354,36 @@ async function handleApi(req, res, url) {
             return sendJson(res, 403, { error: "Request origin rejected." });
         }
         if (req.method === "GET" && pathname === "/api/admin/products") {
-            return sendJson(res, 200, readProducts());
+            const reserved = reservedProductIds(readOrders());
+            return sendJson(res, 200, readProducts().map(item => ({
+                ...item,
+                reserved: reserved.has(item.id)
+            })));
+        }
+        if (req.method === "GET" && pathname === "/api/admin/orders") {
+            return sendJson(res, 200, readOrders());
+        }
+        const orderMatch = pathname.match(/^\/api\/admin\/orders\/([a-f0-9-]+)$/i);
+        if (req.method === "PATCH" && orderMatch) {
+            const orders = readOrders();
+            const order = orders.find(item => item.id === orderMatch[1]);
+            if (!order) return sendJson(res, 404, { error: "Order not found." });
+            const body = await readJson(req, 16 * 1024);
+            if (!body || typeof body !== "object" || Array.isArray(body)) {
+                return sendJson(res, 400, { error: "Invalid order status request." });
+            }
+            const allowedTransitions = {
+                pending: ["confirmed", "cancelled"],
+                confirmed: ["delivered", "cancelled"],
+                delivered: [],
+                cancelled: []
+            };
+            if (!allowedTransitions[order.status] || !allowedTransitions[order.status].includes(body.status)) {
+                return sendJson(res, 400, { error: "That order status change is not allowed." });
+            }
+            order.status = body.status;
+            writeOrders(orders);
+            return sendJson(res, 200, order);
         }
         if (req.method === "POST" && pathname === "/api/admin/products") {
             const body = await readJson(req);

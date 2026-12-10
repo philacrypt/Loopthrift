@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin | JOY THRIFT</title>
-    <link rel="stylesheet" href="../style.css">
-    <script src="../script.js" defer></script>
-    <script src="../inventory.js" defer></script>
-    <script src="../admin.js" defer></script>
+    <link rel="stylesheet" href="../style.css?v=2">
+    <script src="../script.js?v=2" defer></script>
+    <script src="../inventory.js?v=2" defer></script>
+    <script src="../admin.js?v=2" defer></script>
 </head>
 <body>
 <header class="header">
@@ -55,6 +55,10 @@
                 <button class="cancel-button" type="button" id="cancelEdit" hidden>CANCEL EDIT</button>
             </form>
             <section class="admin-list"><h2>Current inventory</h2><div id="adminItems"></div></section>
+        </section>
+        <section class="content-wrap admin-orders">
+            <h2>Customer orders</h2>
+            <div id="adminOrders"></div>
         </section>
     </section>
 </main>

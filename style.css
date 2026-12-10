@@ -527,7 +527,10 @@ button {
     margin-bottom: 11px;
 }
 
-.whatsapp-order {
+.add-to-cart {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     background: var(--olive);
     border: none;
@@ -538,11 +541,7 @@ button {
     transition: .3s;
 }
 
-.whatsapp-order span {
-    margin-right: 5px;
-}
-
-.whatsapp-order:hover {
+.add-to-cart:hover {
     background: var(--burgundy);
 }
 
@@ -676,6 +675,51 @@ button {
     margin-top: 4px;
 }
 
+.admin-orders {
+    padding-top: 0;
+}
+
+.admin-orders > h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px;
+    margin-bottom: 14px;
+}
+
+.order-card {
+    background: white;
+    border: 1px solid #ddd0be;
+    padding: 16px;
+    margin-bottom: 12px;
+    line-height: 1.6;
+}
+
+.order-card > p,
+.order-card li {
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+}
+
+.order-card ul {
+    padding-left: 20px;
+}
+
+.order-card a {
+    color: var(--burgundy);
+    text-decoration: underline;
+}
+
+.order-card-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.order-status {
+    color: var(--burgundy);
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
 .admin-actions {
     display: flex;
     gap: 6px;
@@ -694,17 +738,13 @@ button {
     font-size: 12px;
 }
 
-a.whatsapp-order {
-    display: block;
-    text-align: center;
-}
-
 .product-link {
     display: block;
 }
 
 .cart-button,
-.search-result a {
+.search-result a,
+.search-result .add-to-cart {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -719,17 +759,99 @@ a.whatsapp-order {
 
 .cart-layout {
     display: grid;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
+    align-items: start;
+    gap: 24px;
 }
 
 .cart-item {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 15px;
+    gap: 12px;
     background: white;
     border: 1px solid #ddd0be;
     padding: 16px;
+    margin-bottom: 10px;
+}
+
+.cart-item img,
+.cart-item .admin-no-image {
+    width: 72px;
+    height: 82px;
+    object-fit: cover;
+}
+
+.cart-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.cart-item-info span,
+.cart-message,
+.checkout-panel > p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.cart-message {
+    margin-bottom: 14px;
+}
+
+.unavailable-cart-item {
+    border-color: #9d352d;
+}
+
+.checkout-panel {
+    margin: 0;
+    position: sticky;
+    top: 20px;
+}
+
+.checkout-panel h2 {
+    margin-bottom: 8px;
+}
+
+.checkout-panel > p {
+    margin-bottom: 18px;
+}
+
+.checkout-panel textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #d7cbb9;
+    font: inherit;
+    resize: vertical;
+}
+
+.cart-total {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid #ddd0be;
+    border-bottom: 1px solid #ddd0be;
+    padding: 13px 0;
+    margin-bottom: 18px;
+}
+
+.order-confirmation {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.order-confirmation p {
+    margin-bottom: 12px;
+}
+
+.order-confirmation .whatsapp-confirm {
+    color: white;
+    margin: 6px 12px 0 0;
+}
+
+.order-confirmation .continue-shopping {
+    margin-top: 10px;
 }
 
 .cart-item button {
@@ -737,6 +859,31 @@ a.whatsapp-order {
     border: 1px solid var(--burgundy);
     color: var(--burgundy);
     padding: 8px 10px;
+}
+
+.mobile-tabs {
+    display: none;
+}
+
+.cart-toast {
+    position: fixed;
+    z-index: 300;
+    left: 50%;
+    bottom: 20px;
+    transform: translate(-50%, 15px);
+    opacity: 0;
+    pointer-events: none;
+    background: var(--black);
+    color: white;
+    padding: 12px 18px;
+    border-radius: 4px;
+    font-size: 13px;
+    transition: opacity .2s, transform .2s;
+}
+
+.cart-toast.visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
 }
 
 .search-box {
@@ -1154,6 +1301,100 @@ a.whatsapp-order {
         font-size: 11px;
     }
 
+    body.has-mobile-tabs {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+
+    .mobile-tabs {
+        position: fixed;
+        z-index: 250;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        padding: 7px 5px calc(7px + env(safe-area-inset-bottom));
+        background: #fffaf3;
+        border-top: 1px solid #ddd1c3;
+        box-shadow: 0 -4px 16px #25180e12;
+    }
+
+    .mobile-tab {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-height: 50px;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 700;
+    }
+
+    .mobile-tab.active {
+        color: var(--burgundy);
+    }
+
+    .mobile-tab-icon {
+        font-size: 19px;
+        line-height: 1;
+    }
+
+    .cart-count {
+        position: absolute;
+        top: 0;
+        left: calc(50% + 10px);
+        display: grid;
+        place-items: center;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 50%;
+        background: var(--burgundy);
+        color: white;
+        font-size: 9px;
+    }
+
+    .cart-count[hidden] {
+        display: none;
+    }
+
+    .cart-toast {
+        bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+
+    .cart-layout {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .checkout-panel {
+        position: static;
+    }
+
+    .checkout-panel.content-card {
+        margin: 0;
+        padding: 24px 18px;
+    }
+
+    .cart-item {
+        grid-template-columns: 54px minmax(0, 1fr) auto;
+        gap: 9px;
+        padding: 10px;
+    }
+
+    .cart-item img,
+    .cart-item .admin-no-image {
+        width: 54px;
+        height: 66px;
+    }
+
+    .cart-item button {
+        padding: 7px;
+        font-size: 9px;
+    }
+
     /* HERO */
 
     .hero {
@@ -1277,7 +1518,7 @@ a.whatsapp-order {
         font-size: 10px;
     }
 
-    .whatsapp-order {
+    .add-to-cart {
         font-size: 9px;
     }
 

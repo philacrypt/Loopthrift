@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Cart | JOY THRIFT</title>
+    <link rel="stylesheet" href="style.css?v=2">
+    <script src="script.js?v=2" defer></script>
+    <script src="inventory.js?v=2" defer></script>
+    <script src="cart-page.js?v=2" defer></script>
+</head>
+<body>
+<header class="header">
+    <a href="index.html" class="brand"><span>JOY</span><small>THRIFT</small></a>
+</header>
+<main>
+    <section class="page-hero"><p class="hero-kicker">YOUR PICKS</p><h1>YOUR CART</h1></section>
+    <section class="content-wrap cart-layout">
+        <div class="cart-panel">
+            <p id="cartMessage" class="cart-message" role="status">Loading your cart…</p>
+            <div id="cartItems"></div>
+        </div>
+        <aside class="content-card checkout-panel" id="checkoutPanel" hidden>
+            <h2>Delivery details</h2>
+            <p>Delivery availability and fee will be confirmed with you after you place your order.</p>
+            <div class="cart-total"><span>Items total</span><strong id="cartSubtotal">KSh 0</strong></div>
+            <form id="checkoutForm" class="admin-form">
+                <label>Full name<input id="customerName" name="name" required maxlength="100" autocomplete="name"></label>
+                <label>Phone number<input id="customerPhone" name="phone" type="tel" required maxlength="24" autocomplete="tel" placeholder="+254 7XX XXX XXX"></label>
+                <label>Delivery address / area<textarea id="deliveryAddress" name="address" required maxlength="500" rows="3" autocomplete="street-address"></textarea></label>
+                <label>Order note (optional)<textarea id="orderNote" name="notes" maxlength="500" rows="2"></textarea></label>
+                <button class="cart-button" id="placeOrder" type="submit">PLACE ORDER</button>
+                <p id="checkoutError" class="admin-error" hidden></p>
+            </form>
+        </aside>
+        <section id="orderConfirmation" class="content-card order-confirmation" hidden></section>
+    </section>
+</main>
+<footer class="footer"><div class="footer-bottom"><p>© 2026 JOY THRIFT. ALL RIGHTS RESERVED.</p></div></footer>
+</body>
+</html>

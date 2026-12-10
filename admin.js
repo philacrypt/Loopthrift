@@ -6,6 +6,7 @@ const adminApp = document.getElementById("adminApp");
 const inventoryForm = document.getElementById("inventoryForm");
 const imageInput = document.getElementById("itemImage");
 const itemList = document.getElementById("adminItems");
+const orderList = document.getElementById("adminOrders");
 const adminMessage = document.getElementById("adminMessage");
 
 function showAdmin() {
@@ -13,6 +14,7 @@ function showAdmin() {
     loginHero.hidden = true;
     adminApp.hidden = false;
     loadAdminItems();
+    loadAdminOrders();
 }
 
 function showAdminMessage(message, isError = false) {
@@ -31,13 +33,48 @@ async function loadAdminItems() {
         itemList.innerHTML = items.map(item => `
             <article class="admin-item">
                 ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">` : '<div class="admin-no-image">No photo</div>'}
-                <div><strong>${escapeHtml(item.name)}</strong><span>${formatPrice(item.price)} · ${escapeHtml(item.category)}</span><span>${escapeHtml(item.size || "No size listed")} · ${item.available ? "Available" : "Unavailable"}</span></div>
+                <div><strong>${escapeHtml(item.name)}</strong><span>${formatPrice(item.price)} · ${escapeHtml(item.category)}</span><span>${escapeHtml(item.size || "No size listed")} · ${item.reserved ? "On order" : item.available ? "Available" : "Unavailable"}</span></div>
                 <div class="admin-actions"><button type="button" data-edit="${escapeHtml(item.id)}">EDIT</button><button type="button" data-delete="${escapeHtml(item.id)}">DELETE</button></div>
             </article>
         `).join("");
     } catch (error) {
         showAdminMessage(error.message, true);
         if (error.message.includes("Sign in")) location.reload();
+    }
+}
+
+async function loadAdminOrders() {
+    orderList.innerHTML = "<p>Loading orders…</p>";
+    try {
+        const orders = await apiRequest("/api/admin/orders");
+        if (!orders.length) {
+            orderList.innerHTML = "<p>No customer orders yet.</p>";
+            return;
+        }
+        orderList.innerHTML = orders.map(order => {
+            const actions = order.status === "pending"
+                ? `<button type="button" data-order-status="confirmed" data-order-id="${escapeHtml(order.id)}">CONFIRM</button><button type="button" data-order-status="cancelled" data-order-id="${escapeHtml(order.id)}">CANCEL</button>`
+                : order.status === "confirmed"
+                    ? `<button type="button" data-order-status="delivered" data-order-id="${escapeHtml(order.id)}">MARK DELIVERED</button><button type="button" data-order-status="cancelled" data-order-id="${escapeHtml(order.id)}">CANCEL</button>`
+                    : "";
+            return `
+                <article class="order-card">
+                    <div class="order-card-header">
+                        <strong>Order ${escapeHtml(order.reference)}</strong>
+                        <span class="order-status">${escapeHtml(order.status)}</span>
+                    </div>
+                    <p>${escapeHtml(new Date(order.createdAt).toLocaleString())}</p>
+                    <p><strong>${escapeHtml(order.customer.name)}</strong> · <a href="tel:${escapeHtml(order.customer.phone)}">${escapeHtml(order.customer.phone)}</a></p>
+                    <p><strong>Delivery address:</strong> ${escapeHtml(order.customer.address)}</p>
+                    ${order.customer.notes ? `<p><strong>Note:</strong> ${escapeHtml(order.customer.notes)}</p>` : ""}
+                    <ul>${order.items.map(item => `<li>${escapeHtml(item.name)} — ${formatPrice(item.price)}</li>`).join("")}</ul>
+                    <p><strong>Items total:</strong> ${formatPrice(order.subtotal)} · delivery fee to confirm</p>
+                    ${actions ? `<div class="admin-actions">${actions}</div>` : ""}
+                </article>
+            `;
+        }).join("");
+    } catch (error) {
+        orderList.innerHTML = `<p class="admin-error">${escapeHtml(error.message)}</p>`;
     }
 }
 
@@ -141,6 +178,23 @@ itemList.addEventListener("click", async event => {
         } catch (error) {
             showAdminMessage(error.message, true);
         }
+    }
+});
+
+orderList.addEventListener("click", async event => {
+    const button = event.target.closest("[data-order-status]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+        await apiRequest(`/api/admin/orders/${encodeURIComponent(button.dataset.orderId)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: button.dataset.orderStatus })
+        });
+        showAdminMessage(`Order ${button.dataset.orderStatus}.`);
+        await Promise.all([loadAdminOrders(), loadAdminItems()]);
+    } catch (error) {
+        showAdminMessage(error.message, true);
+        button.disabled = false;
     }
 });
 

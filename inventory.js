@@ -61,7 +61,7 @@ async function renderProducts(containerId, category) {
                     <h3>${escapeHtml(item.name)}</h3>
                     <p>${formatPrice(item.price)}</p>
                     ${item.size ? `<small>Size: ${escapeHtml(item.size)}</small>` : ""}
-                    <a class="whatsapp-order" href="${getWhatsAppLink(item)}" target="_blank" rel="noopener">Order on WhatsApp</a>
+                    <button class="add-to-cart" type="button" data-add-to-cart="${escapeHtml(item.id)}">ADD TO CART</button>
                 </div>
             </article>
         `).join("");
