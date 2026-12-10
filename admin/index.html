@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | LOOP THRIFT</title>
+    <link rel="stylesheet" href="../style.css">
+    <script src="../script.js" defer></script>
+    <script src="../inventory.js" defer></script>
+    <script src="../admin.js" defer></script>
+</head>
+<body>
+<header class="header">
+    <a href="../index.html" class="brand"><span>LOOP</span><small>THRIFT</small></a>
+</header>
+<main>
+    <section class="page-hero" id="loginHero">
+        <p class="hero-kicker">PRIVATE AREA</p>
+        <h1>ADMIN LOGIN</h1>
+    </section>
+    <section class="content-wrap" id="loginWrap">
+        <form class="content-card admin-form" id="loginForm">
+            <h2>Sign in</h2>
+            <label>Password<input id="adminPassword" type="password" required autocomplete="current-password"></label>
+            <button class="cart-button" type="submit">LOGIN</button>
+            <p id="loginMessage" class="admin-error" hidden></p>
+        </form>
+    </section>
+    <section id="adminApp" hidden>
+        <section class="page-hero"><p class="hero-kicker">ADMIN</p><h1>MANAGE CLOTHING</h1></section>
+        <section class="content-wrap admin-toolbar">
+            <p id="adminMessage" role="status"></p>
+            <button class="cancel-button" type="button" id="logoutButton">LOGOUT</button>
+        </section>
+        <section class="content-wrap admin-layout">
+            <form class="content-card admin-form" id="inventoryForm">
+                <h2>Add clothing item</h2>
+                <input type="hidden" id="itemId">
+                <label>Item name<input id="itemName" required maxlength="120" placeholder="Vintage denim jacket"></label>
+                <label>Price (KSh)<input id="itemPrice" type="number" min="0" required placeholder="800"></label>
+                <label>Category
+                    <select id="itemCategory" required>
+                        <option value="Tops">Tops</option>
+                        <option value="Dresses">Dresses</option>
+                        <option value="Jeans">Jeans</option>
+                        <option value="Shoes">Shoes</option>
+                        <option value="Bags">Bags</option>
+                        <option value="Jackets">Jackets</option>
+                    </select>
+                </label>
+                <label>Size / condition<input id="itemSize" maxlength="120" placeholder="Size M - excellent condition"></label>
+                <label>Photo (JPG, PNG or WebP, max 3 MB)<input id="itemImage" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <label class="checkbox-label"><input id="itemAvailable" type="checkbox" checked> Available for sale</label>
+                <button class="cart-button" type="submit" id="saveItem">SAVE ITEM</button>
+                <button class="cancel-button" type="button" id="cancelEdit" hidden>CANCEL EDIT</button>
+            </form>
+            <section class="admin-list"><h2>Current inventory</h2><div id="adminItems"></div></section>
+        </section>
+    </section>
+</main>
+<footer class="footer"><div class="footer-bottom"><p>© 2026 LOOP THRIFT. ALL RIGHTS RESERVED.</p></div></footer>
+</body>
+</html>

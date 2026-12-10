@@ -1,0 +1,300 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f5eee4">
+    <meta name="description" content="LOOP THRIFT - Pre-loved fashion, new stories.">
+
+    <title>LOOP THRIFT | Style That Lives On</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+    <script src="inventory.js" defer></script>
+</head>
+
+<body>
+
+<!-- ANNOUNCEMENT -->
+<div class="announcement">
+    <span>✦</span>
+    GOOD CLOTHES. NEW STORIES.
+    <em>thanks for supporting slow fashion</em>
+    <span>♡</span>
+</div>
+
+<!-- HEADER -->
+<header class="header">
+
+    <button class="menu-button" id="menuButton" aria-label="Open menu">☰</button>
+
+    <nav class="nav nav-left" id="navLeft">
+        <a href="shop.html">SHOP</a>
+        <a href="categories.html">CATEGORIES</a>
+        <a href="new-in.html">NEW IN</a>
+    </nav>
+
+    <a href="#home" class="brand">
+        <span>LOOP</span>
+        <small>THRIFT</small>
+    </a>
+
+    <nav class="nav nav-right" id="navRight">
+        <a href="shop.html">SHOP</a>
+        <a href="about.html">ABOUT</a>
+        <a href="contact.html">CONTACT</a>
+        <a href="search.html">SEARCH</a>
+    </nav>
+
+</header>
+
+<main>
+
+<!-- HERO -->
+<section class="hero" id="home">
+
+    <div class="hero-art">
+
+        <div class="paint-background"></div>
+
+        <div class="main-photo">
+            <img src="assets/images/hero-main.jpg" alt="Fashion editorial">
+        </div>
+
+        <div class="photo-tape"></div>
+
+        <div class="round-stamp">
+            PRE-LOVED
+            <span>✦</span>
+            RE-LOVED
+        </div>
+
+        <div class="small-photo">
+            <img src="assets/images/hero-small.jpg" alt="Curated thrift clothing">
+            <span>THRIFT<br>PLANET<br>PEOPLE</span>
+        </div>
+
+        <div class="handwritten-note">
+            one of ♡<br>
+            a kind ♡
+        </div>
+
+        <div class="flower-decoration">✳</div>
+
+    </div>
+
+    <div class="hero-content">
+
+        <div class="hero-note">
+            find your<br>next favorite ♡
+        </div>
+
+        <p class="hero-kicker">PRE-LOVED FASHION · NEW STORIES</p>
+
+        <h1>
+            STYLE<br>
+            THAT LIVES<br>
+            <span>ON.</span>
+        </h1>
+
+        <p class="hero-description">
+            Handpicked thrift pieces that<br>
+            deserve a second chance to be<br>
+            loved – and worn.
+        </p>
+
+        <div class="hero-actions">
+            <a href="shop.html" class="black-button">
+                SHOP THE COLLECTION <span>→</span>
+            </a>
+
+            <a href="about.html" class="outline-button">
+                ◉ &nbsp; OUR STORY
+            </a>
+        </div>
+
+    </div>
+
+</section>
+
+<!-- CATEGORIES -->
+<section class="categories-section" id="categories">
+
+    <div class="section-title">
+        <h2><span>SHOP</span> BY CATEGORY</h2>
+        <a href="categories.html">VIEW ALL CATEGORIES &nbsp; →</a>
+    </div>
+
+    <div class="category-grid">
+
+        <a href="category-tops.html" class="category">
+            <div class="category-circle">
+                <img src="assets/images/category-tops.jpg" alt="Tops">
+            </div>
+            <h3>TOPS</h3>
+        </a>
+
+        <a href="category-dresses.html" class="category">
+            <div class="category-circle">
+                <img src="assets/images/category-dresses.jpg" alt="Dresses">
+            </div>
+            <h3>DRESSES</h3>
+        </a>
+
+        <a href="category-jeans.html" class="category">
+            <div class="category-circle">
+                <img src="assets/images/category-jeans.jpg" alt="Jeans">
+            </div>
+            <h3>JEANS</h3>
+        </a>
+
+        <a href="category-shoes.html" class="category">
+            <div class="category-circle">
+                <img src="assets/images/category-shoes.jpg" alt="Shoes">
+            </div>
+            <h3>SHOES</h3>
+        </a>
+
+        <a href="category-bags.html" class="category">
+            <div class="category-circle">
+                <img src="assets/images/category-bags.jpg" alt="Bags">
+            </div>
+            <h3>BAGS</h3>
+        </a>
+
+        <a href="category-jackets.html" class="category">
+            <div class="category-circle">
+                <img src="assets/images/category-jackets.jpg" alt="Jackets">
+            </div>
+            <h3>JACKETS</h3>
+        </a>
+
+    </div>
+
+</section>
+
+<!-- NEW ARRIVALS -->
+<section class="arrivals-section" id="shop">
+
+    <div class="section-title arrivals-title">
+        <h2><span class="new-label">NEW</span> ARRIVALS <i>〰</i></h2>
+        <a href="new-in.html">SEE ALL &nbsp; →</a>
+    </div>
+
+    <div class="arrival-layout">
+
+        <div class="products-grid" id="productGrid"></div>
+
+        <aside class="promo-card" id="deals">
+
+            <div class="promo-hearts">♡ ♡</div>
+
+            <p>NOT JUST<br>CLOTHES.</p>
+
+            <h2>It's a<br>whole<br>vibe.</h2>
+
+            <div class="promo-line"></div>
+
+            <a href="shop.html">EXPLORE THE SHOP</a>
+
+            <span class="promo-star">✦</span>
+
+        </aside>
+
+    </div>
+
+</section>
+
+<!-- BRAND VALUES -->
+<section class="values-section" id="about">
+
+    <div class="value-item">
+        <div class="value-icon">♧</div>
+        <div>
+            <h3>SUSTAINABLE CHOICE</h3>
+            <p>Better for your style,<br>better for our planet.</p>
+        </div>
+    </div>
+
+    <div class="value-item">
+        <div class="value-icon">◇</div>
+        <div>
+            <h3>AFFORDABLE FINDS</h3>
+            <p>Good quality looks<br>at friendly prices.</p>
+        </div>
+    </div>
+
+    <div class="value-item">
+        <div class="value-icon">♧</div>
+        <div>
+            <h3>UNIQUE PIECES</h3>
+            <p>Handpicked pieces you<br>won't find anywhere else.</p>
+        </div>
+    </div>
+
+    <div class="value-item">
+        <div class="value-icon">♡</div>
+        <div>
+            <h3>LOVED & CURATED</h3>
+            <p>Picked with love,<br>just for you.</p>
+        </div>
+    </div>
+
+</section>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="footer" id="contact">
+
+    <div class="footer-top">
+
+        <div class="newsletter">
+            <h3>NEED HELP?</h3>
+            <p>Ask about stock, sizing or an order.</p>
+            <a class="contact-button" href="https://wa.me/254790152302" target="_blank" rel="noopener">CHAT ON WHATSAPP</a>
+        </div>
+
+        <div class="footer-brand">
+            <a href="#home" class="footer-logo">LOOP</a>
+            <span>THRIFT</span>
+            <p>Pre-loved. Re-loved.<br>Always in style.</p>
+        </div>
+
+        <div class="social-links">
+            <h3>LET'S CONNECT</h3>
+            <a href="https://wa.me/254790152302" target="_blank" rel="noopener">◉ &nbsp; WhatsApp Us</a>
+            <a href="mailto:joeymashar@gmail.com">✉ &nbsp; Email Us</a>
+            <p>⌖ &nbsp; Malindi, Kenya</p>
+        </div>
+
+        <div class="thank-note">
+            <span>thank you</span>
+            for supporting<br>
+            small business ♡
+        </div>
+
+    </div>
+
+    <div class="footer-bottom">
+        <p>© 2026 LOOP THRIFT. ALL RIGHTS RESERVED.</p>
+        <div>
+            <a href="privacy.html">PRIVACY POLICY</a>
+            <a href="terms.html">TERMS & CONDITIONS</a>
+        </div>
+    </div>
+
+</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", () => renderProducts("productGrid"));
+</script>
+
+</body>
+</html>

@@ -1,0 +1,5 @@
+.env
+data/products.json
+assets/uploads/*
+!assets/uploads/.gitkeep
+node_modules/

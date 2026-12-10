@@ -1,0 +1,335 @@
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { promisify } = require("node:util");
+
+const scrypt = promisify(crypto.scrypt);
+const ROOT = __dirname;
+const DATA_DIR = path.join(ROOT, "data");
+const UPLOAD_DIR = path.join(ROOT, "assets", "uploads");
+const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
+const SESSION_COOKIE = "loopthrift_admin";
+const SESSION_LIFETIME = 12 * 60 * 60 * 1000;
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const ALLOWED_CATEGORIES = new Set(["Tops", "Dresses", "Jeans", "Shoes", "Bags", "Jackets"]);
+const MIME_TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".html": "text/html; charset=utf-8",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".webp": "image/webp"
+};
+const sessions = new Map();
+const loginAttempts = new Map();
+
+function loadEnvFile() {
+    const envPath = path.join(ROOT, ".env");
+    if (!fs.existsSync(envPath)) return;
+    for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+        const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
+        if (match && !Object.prototype.hasOwnProperty.call(process.env, match[1])) {
+            process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, "$2");
+        }
+    }
+}
+
+loadEnvFile();
+
+if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 12) {
+    console.error("Set ADMIN_PASSWORD to a unique password of at least 12 characters in .env.");
+    process.exit(1);
+}
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
+    console.error("Set SESSION_SECRET to a random secret of at least 32 characters in .env.");
+    process.exit(1);
+}
+
+const expectedPasswordHash = crypto.scryptSync(
+    process.env.ADMIN_PASSWORD,
+    process.env.SESSION_SECRET,
+    64
+);
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+if (!fs.existsSync(PRODUCTS_FILE)) fs.writeFileSync(PRODUCTS_FILE, "[]\n");
+
+function sendJson(res, status, data, headers = {}) {
+    res.writeHead(status, {
+        "Cache-Control": "no-store",
+        "Content-Type": "application/json; charset=utf-8",
+        ...headers
+    });
+    res.end(JSON.stringify(data));
+}
+
+function readJson(req, limit = 5 * 1024 * 1024) {
+    return new Promise((resolve, reject) => {
+        let body = "";
+        req.setEncoding("utf8");
+        req.on("data", chunk => {
+            body += chunk;
+            if (Buffer.byteLength(body) > limit) {
+                reject(Object.assign(new Error("Request too large."), { status: 413 }));
+                req.destroy();
+            }
+        });
+        req.on("end", () => {
+            try {
+                resolve(JSON.parse(body || "{}"));
+            } catch {
+                reject(Object.assign(new Error("Invalid JSON request."), { status: 400 }));
+            }
+        });
+        req.on("error", reject);
+    });
+}
+
+function readProducts() {
+    return JSON.parse(fs.readFileSync(PRODUCTS_FILE, "utf8"));
+}
+
+function writeProducts(products) {
+    const temporaryFile = `${PRODUCTS_FILE}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temporaryFile, JSON.stringify(products, null, 2));
+    fs.renameSync(temporaryFile, PRODUCTS_FILE);
+}
+
+function parseCookies(header = "") {
+    return Object.fromEntries(header.split(";").map(part => {
+        const separator = part.indexOf("=");
+        return separator < 0
+            ? [part.trim(), ""]
+            : [part.slice(0, separator).trim(), decodeURIComponent(part.slice(separator + 1).trim())];
+    }));
+}
+
+function currentSession(req) {
+    const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    const expiresAt = token && sessions.get(token);
+    if (!expiresAt || expiresAt <= Date.now()) {
+        if (token) sessions.delete(token);
+        return null;
+    }
+    return token;
+}
+
+function checkSameOrigin(req) {
+    const origin = req.headers.origin;
+    if (!origin) return false;
+    try {
+        return new URL(origin).host === req.headers.host;
+    } catch {
+        return false;
+    }
+}
+
+function checkLoginLimit(req) {
+    const now = Date.now();
+    const key = req.socket.remoteAddress || "unknown";
+    const entry = loginAttempts.get(key);
+    if (!entry || entry.resetAt <= now) {
+        loginAttempts.set(key, { count: 0, resetAt: now + 15 * 60 * 1000 });
+        return true;
+    }
+    return entry.count < 8;
+}
+
+function recordLoginFailure(req) {
+    const key = req.socket.remoteAddress || "unknown";
+    const entry = loginAttempts.get(key) || { count: 0, resetAt: Date.now() + 15 * 60 * 1000 };
+    entry.count += 1;
+    loginAttempts.set(key, entry);
+}
+
+function imageType(dataUrl) {
+    const match = typeof dataUrl === "string" &&
+        dataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) return null;
+    const buffer = Buffer.from(match[2], "base64");
+    if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) return null;
+    return { extension: match[1] === "jpeg" ? "jpg" : match[1], buffer };
+}
+
+function saveImage(dataUrl) {
+    if (!dataUrl) return "";
+    const image = imageType(dataUrl);
+    if (!image) throw Object.assign(new Error("Choose a JPG, PNG or WebP image up to 3 MB."), { status: 400 });
+    const name = `${crypto.randomUUID()}.${image.extension}`;
+    fs.writeFileSync(path.join(UPLOAD_DIR, name), image.buffer, { flag: "wx" });
+    return `/assets/uploads/${name}`;
+}
+
+function validateProduct(input, existing) {
+    const name = String(input.name || "").trim();
+    const category = String(input.category || "");
+    const price = Number(input.price);
+    const size = String(input.size || "").trim();
+    if (!name || name.length > 120) throw Object.assign(new Error("Item name is required and must be 120 characters or less."), { status: 400 });
+    if (!ALLOWED_CATEGORIES.has(category)) throw Object.assign(new Error("Choose a valid clothing category."), { status: 400 });
+    if (!Number.isFinite(price) || price < 0 || price > 100000000) throw Object.assign(new Error("Enter a valid price."), { status: 400 });
+    if (size.length > 120) throw Object.assign(new Error("Size and condition must be 120 characters or less."), { status: 400 });
+    return {
+        name,
+        category,
+        price,
+        size,
+        available: input.available !== false,
+        image: input.image ? saveImage(input.image) : (existing ? existing.image : "")
+    };
+}
+
+function serveStatic(req, res, pathname) {
+    let decoded;
+    try {
+        decoded = decodeURIComponent(pathname);
+    } catch {
+        res.writeHead(400).end("Bad request");
+        return;
+    }
+    if (decoded.includes("\0") || decoded.split("/").some(part => part.startsWith("."))) {
+        res.writeHead(404).end("Not found");
+        return;
+    }
+    let requested = decoded === "/" ? "/index.html" : decoded;
+    if (requested === "/admin") {
+        res.writeHead(301, { Location: "/admin/" }).end();
+        return;
+    }
+    if (requested === "/admin/") requested += "index.html";
+    const filePath = path.resolve(ROOT, `.${requested}`);
+    const relative = path.relative(ROOT, filePath);
+    if (relative.startsWith("..") || path.isAbsolute(relative) ||
+        relative === "server.js" || relative === "package.json" ||
+        relative.startsWith(`data${path.sep}`)) {
+        res.writeHead(404).end("Not found");
+        return;
+    }
+    fs.stat(filePath, (error, stat) => {
+        if (error || !stat.isFile()) {
+            res.writeHead(404).end("Not found");
+            return;
+        }
+        const contentType = MIME_TYPES[path.extname(filePath).toLowerCase()];
+        if (!contentType) {
+            res.writeHead(404).end("Not found");
+            return;
+        }
+        res.writeHead(200, {
+            "Cache-Control": path.extname(filePath) === ".html" ? "no-cache" : "public, max-age=3600",
+            "Content-Length": stat.size,
+            "Content-Type": contentType
+        });
+        if (req.method === "HEAD") res.end();
+        else fs.createReadStream(filePath).pipe(res);
+    });
+}
+
+async function handleApi(req, res, url) {
+    const pathname = url.pathname;
+    if (req.method === "GET" && pathname === "/api/products") {
+        return sendJson(res, 200, readProducts().filter(item => item.available));
+    }
+    if (req.method === "GET" && pathname === "/api/admin/session") {
+        return sendJson(res, 200, { authenticated: Boolean(currentSession(req)) });
+    }
+    if (req.method === "POST" && pathname === "/api/admin/login") {
+        if (!checkSameOrigin(req)) return sendJson(res, 403, { error: "Request origin rejected." });
+        if (!checkLoginLimit(req)) return sendJson(res, 429, { error: "Too many login attempts. Try again later." });
+        const body = await readJson(req, 16 * 1024);
+        const password = typeof body.password === "string" ? body.password : "";
+        const submittedHash = await scrypt(password, process.env.SESSION_SECRET, 64);
+        if (!crypto.timingSafeEqual(expectedPasswordHash, submittedHash)) {
+            recordLoginFailure(req);
+            return sendJson(res, 401, { error: "Incorrect password." });
+        }
+        loginAttempts.delete(req.socket.remoteAddress || "unknown");
+        const token = crypto.randomBytes(32).toString("hex");
+        sessions.set(token, Date.now() + SESSION_LIFETIME);
+        const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+        return sendJson(res, 200, { authenticated: true }, {
+            "Set-Cookie": `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_LIFETIME / 1000}${secure}`
+        });
+    }
+    if (req.method === "POST" && pathname === "/api/admin/logout") {
+        if (!checkSameOrigin(req)) return sendJson(res, 403, { error: "Request origin rejected." });
+        const token = currentSession(req);
+        if (token) sessions.delete(token);
+        return sendJson(res, 200, { authenticated: false }, {
+            "Set-Cookie": `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`
+        });
+    }
+
+    if (pathname.startsWith("/api/admin/")) {
+        if (!currentSession(req)) return sendJson(res, 401, { error: "Sign in to manage inventory." });
+        if (req.method !== "GET" && !checkSameOrigin(req)) {
+            return sendJson(res, 403, { error: "Request origin rejected." });
+        }
+        if (req.method === "GET" && pathname === "/api/admin/products") {
+            return sendJson(res, 200, readProducts());
+        }
+        if (req.method === "POST" && pathname === "/api/admin/products") {
+            const body = await readJson(req);
+            const product = { id: crypto.randomUUID(), ...validateProduct(body) };
+            const products = readProducts();
+            products.unshift(product);
+            writeProducts(products);
+            return sendJson(res, 201, product);
+        }
+        const match = pathname.match(/^\/api\/admin\/products\/([a-f0-9-]+)$/i);
+        if (match) {
+            const products = readProducts();
+            const index = products.findIndex(item => item.id === match[1]);
+            if (index < 0) return sendJson(res, 404, { error: "Item not found." });
+            if (req.method === "PUT") {
+                const body = await readJson(req);
+                products[index] = {
+                    id: products[index].id,
+                    ...validateProduct(body, products[index])
+                };
+                writeProducts(products);
+                return sendJson(res, 200, products[index]);
+            }
+            if (req.method === "DELETE") {
+                const [removed] = products.splice(index, 1);
+                writeProducts(products);
+                if (removed.image && removed.image.startsWith("/assets/uploads/")) {
+                    fs.rmSync(path.join(ROOT, removed.image.slice(1)), { force: true });
+                }
+                return sendJson(res, 200, { deleted: true });
+            }
+        }
+    }
+    return sendJson(res, 404, { error: "API route not found." });
+}
+
+const server = http.createServer((req, res) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    if (url.pathname.startsWith("/api/")) {
+        handleApi(req, res, url).catch(error => {
+            console.error(error);
+            if (!res.headersSent) sendJson(res, error.status || 500, {
+                error: error.status ? error.message : "Server error."
+            });
+        });
+        return;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") {
+        res.writeHead(405, { Allow: "GET, HEAD" }).end("Method not allowed");
+        return;
+    }
+    serveStatic(req, res, url.pathname);
+});
+
+server.listen(Number(process.env.PORT) || 4173, "0.0.0.0", () => {
+    console.log(`LOOP THRIFT server listening on port ${Number(process.env.PORT) || 4173}`);
+});

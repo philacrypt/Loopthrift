@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Search | LOOP THRIFT</title><link rel="stylesheet" href="style.css"><script src="script.js" defer></script></head>
+<body>
+<header class="header"><button class="menu-button" id="menuButton" aria-label="Open menu">☰</button><nav class="nav nav-left" id="navLeft"><a href="shop.html">SHOP</a><a href="categories.html">CATEGORIES</a><a href="new-in.html">NEW IN</a></nav><a href="index.html" class="brand"><span>LOOP</span><small>THRIFT</small></a><nav class="nav nav-right" id="navRight"><a href="shop.html">SHOP</a><a href="about.html">ABOUT</a><a href="contact.html">CONTACT</a></nav></header>
+<main><section class="page-hero"><p class="hero-kicker">FIND YOUR NEXT FAVORITE</p><h1>SEARCH</h1></section><section class="content-wrap"><input class="search-box" id="searchBox" type="search" placeholder="Search tops, dresses, jeans, shoes, bags or jackets" aria-label="Search products"><div class="search-grid" id="searchResults"></div></section></main>
+<footer class="footer"><div class="footer-bottom"><p>© 2026 LOOP THRIFT. ALL RIGHTS RESERVED.</p></div></footer>
+<script src="inventory.js"></script>
+<script>
+const box = document.getElementById("searchBox");
+const results = document.getElementById("searchResults");
+let products = [];
+async function render(value="") {
+ const query = value.toLowerCase().trim();
+ try {
+  products = await getInventory();
+  const matches = products.filter(p => (p.name+" "+p.category).toLowerCase().includes(query));
+  results.innerHTML = matches.length ? matches.map(p => `<article class="search-result">${p.image ? `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}">` : ""}<h2>${escapeHtml(p.name)}</h2><p>${formatPrice(p.price)} · ${escapeHtml(p.size || "Size not listed")}</p><a href="${getWhatsAppLink(p)}" target="_blank" rel="noopener">Ask on WhatsApp →</a></article>`).join("") : "<p>No matches found.</p>";
+ } catch (error) {
+  results.innerHTML = `<p>${escapeHtml(error.message)}</p>`;
+ }
+}
+box.addEventListener("input", () => {
+ const query = box.value.toLowerCase().trim();
+ const matches = products.filter(p => (p.name+" "+p.category).toLowerCase().includes(query));
+ results.innerHTML = matches.length ? matches.map(p => `<article class="search-result">${p.image ? `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}">` : ""}<h2>${escapeHtml(p.name)}</h2><p>${formatPrice(p.price)} · ${escapeHtml(p.size || "Size not listed")}</p><a href="${getWhatsAppLink(p)}" target="_blank" rel="noopener">Ask on WhatsApp →</a></article>`).join("") : "<p>No matches found.</p>";
+});
+render();
+</script>
+</body>
+</html>
