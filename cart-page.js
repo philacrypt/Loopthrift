@@ -5,6 +5,19 @@ const checkoutForm = document.getElementById("checkoutForm");
 const checkoutError = document.getElementById("checkoutError");
 const orderConfirmation = document.getElementById("orderConfirmation");
 const placeOrderButton = document.getElementById("placeOrder");
+const deliveryAddress = document.getElementById("deliveryAddress");
+const addressLabel = document.getElementById("addressLabel");
+
+function selectedPaymentMethod() {
+    return checkoutForm.elements.paymentMethod.value;
+}
+
+function updatePaymentFields() {
+    const pickup = selectedPaymentMethod() === "cash_pickup";
+    deliveryAddress.required = !pickup;
+    addressLabel.textContent = pickup ? "Pickup area (optional)" : "Delivery address / area";
+    deliveryAddress.autocomplete = pickup ? "off" : "street-address";
+}
 
 async function renderCart() {
     cartMessage.textContent = "";
@@ -69,6 +82,10 @@ cartItemsElement.addEventListener("click", event => {
 
 window.addEventListener("cart:updated", renderCart);
 
+checkoutForm.addEventListener("change", event => {
+    if (event.target.name === "paymentMethod") updatePaymentFields();
+});
+
 checkoutForm.addEventListener("submit", async event => {
     event.preventDefault();
     placeOrderButton.disabled = true;
@@ -81,10 +98,11 @@ checkoutForm.addEventListener("submit", async event => {
                 customer: {
                     name: document.getElementById("customerName").value.trim(),
                     phone: document.getElementById("customerPhone").value.trim(),
-                    address: document.getElementById("deliveryAddress").value.trim(),
+                    address: deliveryAddress.value.trim(),
                     notes: document.getElementById("orderNote").value.trim()
                 },
-                items: cart.map(item => ({ id: item.id }))
+                items: cart.map(item => ({ id: item.id })),
+                paymentMethod: selectedPaymentMethod()
             })
         });
         window.cartStore.clear();
@@ -92,12 +110,23 @@ checkoutForm.addEventListener("submit", async event => {
         cartItemsElement.replaceChildren();
         cartMessage.textContent = "";
         orderConfirmation.hidden = false;
+        const paymentLabels = {
+            mpesa: "M-Pesa (instructions will follow after confirmation)",
+            cash_pickup: "Cash at pickup",
+            pay_on_delivery: "Pay on delivery"
+        };
+        const paymentMethod = paymentLabels[order.paymentMethod] || "To be confirmed";
         const whatsappMessage = encodeURIComponent(
-            `Hi Joy Thrift, I placed order ${order.reference}. Please confirm the delivery fee and details.`
+            `Hi Joy Thrift, I placed order ${order.reference} and selected ${paymentMethod}. Please confirm the delivery or pickup details.`
         );
         orderConfirmation.innerHTML = `
             <h2>Order received</h2>
-            <p>Your order <strong>${escapeHtml(order.reference)}</strong> is pending confirmation. We’ll contact you to confirm delivery and its fee before payment.</p>
+            <p>Your order <strong>${escapeHtml(order.reference)}</strong> is pending confirmation. Selected payment: <strong>${escapeHtml(paymentMethod)}</strong>.</p>
+            <p>${order.paymentMethod === "mpesa"
+                ? "We’ll send M-Pesa payment instructions after confirming your order and delivery details."
+                : order.paymentMethod === "cash_pickup"
+                    ? "We’ll contact you to arrange pickup and payment."
+                    : "We’ll confirm your delivery details and fee before you pay on delivery."}</p>
             <p>Items total: <strong>${formatPrice(order.subtotal)}</strong></p>
             <a class="cart-button whatsapp-confirm" href="https://wa.me/254790152302?text=${whatsappMessage}" target="_blank" rel="noopener">CONFIRM DELIVERY ON WHATSAPP</a>
             <a class="continue-shopping" href="shop.html">CONTINUE SHOPPING</a>
@@ -110,4 +139,5 @@ checkoutForm.addEventListener("submit", async event => {
     }
 });
 
+updatePaymentFields();
 renderCart();

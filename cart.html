@@ -22,12 +22,18 @@
         </div>
         <aside class="content-card checkout-panel" id="checkoutPanel" hidden>
             <h2>Delivery details</h2>
-            <p>Delivery availability and fee will be confirmed with you after you place your order.</p>
+            <p>We’ll confirm pickup or delivery arrangements after you place your order. No payment is taken at checkout.</p>
             <div class="cart-total"><span>Items total</span><strong id="cartSubtotal">KSh 0</strong></div>
             <form id="checkoutForm" class="admin-form">
                 <label>Full name<input id="customerName" name="name" required maxlength="100" autocomplete="name"></label>
                 <label>Phone number<input id="customerPhone" name="phone" type="tel" required maxlength="24" autocomplete="tel" placeholder="+254 7XX XXX XXX"></label>
-                <label>Delivery address / area<textarea id="deliveryAddress" name="address" required maxlength="500" rows="3" autocomplete="street-address"></textarea></label>
+                <fieldset class="payment-options">
+                    <legend>Payment method</legend>
+                    <label><input type="radio" name="paymentMethod" value="mpesa" required checked><span><strong>M-Pesa</strong><small>We’ll send payment instructions after confirming your order.</small></span></label>
+                    <label><input type="radio" name="paymentMethod" value="cash_pickup"><span><strong>Cash at pickup</strong><small>We’ll contact you to arrange pickup.</small></span></label>
+                    <label><input type="radio" name="paymentMethod" value="pay_on_delivery"><span><strong>Pay on delivery</strong><small>Pay cash when your order arrives; delivery fee is confirmed first.</small></span></label>
+                </fieldset>
+                <label><span id="addressLabel">Delivery address / area</span><textarea id="deliveryAddress" name="address" required maxlength="500" rows="3" autocomplete="street-address"></textarea></label>
                 <label>Order note (optional)<textarea id="orderNote" name="notes" maxlength="500" rows="2"></textarea></label>
                 <button class="cart-button" id="placeOrder" type="submit">PLACE ORDER</button>
                 <p id="checkoutError" class="admin-error" hidden></p>

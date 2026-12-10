@@ -42,6 +42,93 @@ function getWhatsAppLink(item) {
     return `https://wa.me/254790152302?text=${encodeURIComponent(message)}`;
 }
 
+const productCatalog = new Map();
+
+function renderProductCard(item) {
+    productCatalog.set(item.id, item);
+    const id = escapeHtml(item.id);
+    const name = escapeHtml(item.name);
+    return `
+        <article class="product-card">
+            <button class="product-open" type="button" data-open-product="${id}" aria-label="View ${name} details">
+                <span class="product-image">
+                    ${item.image
+                        ? `<img src="${escapeHtml(item.image)}" alt="${name}">`
+                        : '<span class="product-image-placeholder">Photo coming soon</span>'}
+                </span>
+                <span class="product-open-hint">VIEW DETAILS</span>
+            </button>
+            <div class="product-info">
+                <h3><button class="product-name" type="button" data-open-product="${id}">${name}</button></h3>
+                <p>${formatPrice(item.price)}</p>
+                ${item.size ? `<small>${escapeHtml(item.size)}</small>` : ""}
+                <button class="add-to-cart" type="button" data-add-to-cart="${id}">ADD TO CART</button>
+            </div>
+        </article>
+    `;
+}
+
+function openProductDetails(id) {
+    const item = productCatalog.get(id);
+    if (!item) return;
+
+    let dialog = document.getElementById("productDetailsDialog");
+    if (!dialog) {
+        dialog = document.createElement("dialog");
+        dialog.id = "productDetailsDialog";
+        dialog.className = "product-dialog";
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog) dialog.close();
+        });
+        document.body.appendChild(dialog);
+    }
+
+    dialog.innerHTML = `
+        <button class="product-dialog-close" type="button" data-close-product aria-label="Close product details">×</button>
+        <div class="product-dialog-layout">
+            <div class="product-dialog-image">
+                ${item.image
+                    ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">`
+                    : '<span class="product-image-placeholder">Photo coming soon</span>'}
+            </div>
+            <div class="product-dialog-info">
+                <p class="hero-kicker">${escapeHtml(item.category)}</p>
+                <h2 id="productDialogTitle">${escapeHtml(item.name)}</h2>
+                <p class="product-dialog-price">${formatPrice(item.price)}</p>
+                ${item.size ? `<p><strong>Size / condition:</strong> ${escapeHtml(item.size)}</p>` : ""}
+                <button class="add-to-cart" type="button" data-add-to-cart="${escapeHtml(item.id)}">ADD TO CART</button>
+                <button class="cart-button product-buy-now" type="button" data-buy-now="${escapeHtml(item.id)}">BUY NOW</button>
+            </div>
+        </div>
+    `;
+    dialog.setAttribute("aria-labelledby", "productDialogTitle");
+    dialog.showModal();
+}
+
+document.addEventListener("click", event => {
+    const closeButton = event.target.closest("[data-close-product]");
+    if (closeButton) {
+        closeButton.closest("dialog").close();
+        return;
+    }
+
+    const detailsButton = event.target.closest("[data-open-product]");
+    if (detailsButton) {
+        openProductDetails(detailsButton.dataset.openProduct);
+        return;
+    }
+
+    const buyButton = event.target.closest("[data-buy-now]");
+    if (buyButton) {
+        try {
+            window.cartStore.add(buyButton.dataset.buyNow);
+            window.location.href = "/cart.html";
+        } catch (error) {
+            showCartToast(error.message);
+        }
+    }
+});
+
 async function renderProducts(containerId, category) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -54,17 +141,8 @@ async function renderProducts(containerId, category) {
             container.innerHTML = '<div class="empty-inventory"><h3>New stock coming soon</h3><p>Please check back or contact us on WhatsApp.</p></div>';
             return;
         }
-        container.innerHTML = items.map(item => `
-            <article class="product-card">
-                <div class="product-image">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">` : ""}</div>
-                <div class="product-info">
-                    <h3>${escapeHtml(item.name)}</h3>
-                    <p>${formatPrice(item.price)}</p>
-                    ${item.size ? `<small>Size: ${escapeHtml(item.size)}</small>` : ""}
-                    <button class="add-to-cart" type="button" data-add-to-cart="${escapeHtml(item.id)}">ADD TO CART</button>
-                </div>
-            </article>
-        `).join("");
+        items.forEach(item => productCatalog.set(item.id, item));
+        container.innerHTML = items.map(renderProductCard).join("");
     } catch (error) {
         container.innerHTML = `<div class="empty-inventory"><h3>Unable to load stock</h3><p>${escapeHtml(error.message)}</p></div>`;
     }

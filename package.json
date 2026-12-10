@@ -7,5 +7,9 @@
   },
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "cloudinary": "^2.11.0",
+    "multer": "^2.5.0"
   }
 }

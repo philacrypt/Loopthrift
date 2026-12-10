@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
+const cloudinary = require("cloudinary").v2;
 
 const scrypt = promisify(crypto.scrypt);
 const ROOT = __dirname;
@@ -20,6 +21,24 @@ function loadEnvFile() {
 
 loadEnvFile();
 
+const cloudinaryEnvironmentKeys = [
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET"
+];
+const cloudinaryConfigured = cloudinaryEnvironmentKeys.every(key => Boolean(process.env[key]));
+const cloudinaryPartiallyConfigured = cloudinaryEnvironmentKeys.some(key => Boolean(process.env[key]));
+if (cloudinaryConfigured) {
+    cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+        secure: true
+    });
+} else if (cloudinaryPartiallyConfigured) {
+    console.error("Cloudinary uploads are disabled: configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET together.");
+}
+
 const DEFAULT_DATA_DIR = path.join(ROOT, "data");
 const DEFAULT_UPLOAD_DIR = path.join(ROOT, "assets", "uploads");
 const DATA_DIR = path.resolve(process.env.DATA_DIR || DEFAULT_DATA_DIR);
@@ -33,6 +52,7 @@ const SESSION_COOKIE = "loopthrift_admin";
 const SESSION_LIFETIME = 12 * 60 * 60 * 1000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const ALLOWED_CATEGORIES = new Set(["Tops", "Dresses", "Jeans", "Shoes", "Bags", "Jackets"]);
+const ALLOWED_PAYMENT_METHODS = new Set(["mpesa", "cash_pickup", "pay_on_delivery"]);
 const MIME_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".html": "text/html; charset=utf-8",
@@ -204,16 +224,57 @@ function imageType(dataUrl) {
     return { extension: match[1] === "jpeg" ? "jpg" : match[1], buffer };
 }
 
-function saveImage(dataUrl) {
-    if (!dataUrl) return "";
-    const image = imageType(dataUrl);
-    if (!image) throw Object.assign(new Error("Choose a JPG, PNG or WebP image up to 3 MB."), { status: 400 });
-    const name = `${crypto.randomUUID()}.${image.extension}`;
-    fs.writeFileSync(path.join(UPLOAD_DIR, name), image.buffer, { flag: "wx" });
-    return `/assets/uploads/${name}`;
+function cloudinaryUnavailableError() {
+    return Object.assign(
+        new Error("Cloudinary image storage is not configured. Set all three Cloudinary environment variables."),
+        { status: 503 }
+    );
 }
 
-function validateProduct(input, existing) {
+function uploadImageBuffer(buffer, options = {}) {
+    if (!cloudinaryConfigured) throw cloudinaryUnavailableError();
+    return new Promise((resolve, reject) => {
+        let settled = false;
+        const fail = error => {
+            if (settled) return;
+            settled = true;
+            console.error("Cloudinary image upload failed:", error && error.message ? error.message : "Unknown upload error.");
+            reject(Object.assign(new Error("Image upload to Cloudinary failed. Check the service configuration and try again."), { status: 502 }));
+        };
+        const stream = cloudinary.uploader.upload_stream({
+            folder: "products",
+            resource_type: "image",
+            unique_filename: true,
+            overwrite: false,
+            ...options
+        }, (error, result) => {
+            if (error) {
+                fail(error);
+                return;
+            }
+            if (!result || !result.secure_url || !result.public_id) {
+                fail(new Error("Cloudinary returned incomplete image metadata."));
+                return;
+            }
+            if (settled) return;
+            settled = true;
+            resolve({ image: result.secure_url, imagePublicId: result.public_id });
+        });
+        stream.on("error", fail);
+        stream.end(buffer);
+    });
+}
+
+async function uploadProductImage(dataUrl) {
+    const image = imageType(dataUrl);
+    if (!image) throw Object.assign(new Error("Choose a JPG, PNG or WebP image up to 3 MB."), { status: 400 });
+    return uploadImageBuffer(image.buffer);
+}
+
+async function validateProduct(input, existing) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+        throw Object.assign(new Error("Invalid product details."), { status: 400 });
+    }
     const name = String(input.name || "").trim();
     const category = String(input.category || "");
     const price = Number(input.price);
@@ -222,14 +283,102 @@ function validateProduct(input, existing) {
     if (!ALLOWED_CATEGORIES.has(category)) throw Object.assign(new Error("Choose a valid clothing category."), { status: 400 });
     if (!Number.isFinite(price) || price < 0 || price > 100000000) throw Object.assign(new Error("Enter a valid price."), { status: 400 });
     if (size.length > 120) throw Object.assign(new Error("Size and condition must be 120 characters or less."), { status: 400 });
+    const savedImage = input.image
+        ? await uploadProductImage(input.image)
+        : {
+            image: existing && existing.image ? existing.image : "",
+            imagePublicId: existing && existing.imagePublicId ? existing.imagePublicId : ""
+        };
     return {
         name,
         category,
         price,
         size,
         available: input.available !== false,
-        image: input.image ? saveImage(input.image) : (existing ? existing.image : "")
+        ...savedImage
     };
+}
+
+async function deleteCloudinaryImage(publicId) {
+    if (!publicId) return;
+    if (!cloudinaryConfigured) throw cloudinaryUnavailableError();
+    let result;
+    try {
+        result = await cloudinary.uploader.destroy(publicId, {
+            resource_type: "image",
+            invalidate: true
+        });
+    } catch (error) {
+        console.error("Cloudinary image deletion failed:", error && error.message ? error.message : "Unknown deletion error.");
+        throw Object.assign(new Error("Could not remove the image from Cloudinary. Try again."), { status: 502 });
+    }
+    if (!result || (result.result !== "ok" && result.result !== "not found")) {
+        throw Object.assign(new Error("Cloudinary did not confirm image deletion."), { status: 502 });
+    }
+}
+
+function getLegacyUploadPath(imageUrl) {
+    const prefix = "/assets/uploads/";
+    if (typeof imageUrl !== "string" || !imageUrl.startsWith(prefix)) return null;
+    let filename;
+    try {
+        filename = decodeURIComponent(imageUrl.slice(prefix.length));
+    } catch {
+        return null;
+    }
+    if (!filename || path.basename(filename) !== filename || filename.includes("\0") || filename.includes("\\")) return null;
+    return path.join(UPLOAD_DIR, filename);
+}
+
+function removeLegacyUploadFiles(imageUrl) {
+    const imagePath = getLegacyUploadPath(imageUrl);
+    if (!imagePath) return;
+    const filename = path.basename(imagePath);
+    for (const directory of new Set([UPLOAD_DIR, DEFAULT_UPLOAD_DIR])) {
+        fs.rmSync(path.join(directory, filename), { force: true });
+    }
+}
+
+async function migrateLegacyProductImages() {
+    const products = readProducts();
+    const legacyProducts = products.filter(item =>
+        typeof item.image === "string" &&
+        item.image.startsWith("/assets/uploads/") &&
+        !item.imagePublicId
+    );
+    if (!legacyProducts.length) return;
+    if (!cloudinaryConfigured) {
+        console.error(`Cloudinary credentials are required to migrate ${legacyProducts.length} existing product image(s); local files are being retained.`);
+        return;
+    }
+
+    for (const product of legacyProducts) {
+        const imagePath = getLegacyUploadPath(product.image);
+        if (!imagePath || !fs.existsSync(imagePath)) {
+            console.error(`Could not find the existing image for product ${product.id}; its record was retained.`);
+            continue;
+        }
+        const imageBuffer = fs.readFileSync(imagePath);
+        if (!imageBuffer.length || imageBuffer.length > MAX_IMAGE_BYTES) {
+            console.error(`The existing image for product ${product.id} exceeds the supported size; its record was retained.`);
+            continue;
+        }
+        const stableId = crypto.createHash("sha256").update(String(product.id)).digest("hex");
+        const uploaded = await uploadImageBuffer(imageBuffer, {
+            public_id: `legacy-${stableId}`,
+            unique_filename: false,
+            overwrite: true
+        });
+        const legacyImage = product.image;
+        product.image = uploaded.image;
+        product.imagePublicId = uploaded.imagePublicId;
+        writeProducts(products);
+        try {
+            removeLegacyUploadFiles(legacyImage);
+        } catch (error) {
+            console.error(`Could not remove migrated local image for product ${product.id}:`, error.message);
+        }
+    }
 }
 
 function serveStatic(req, res, pathname) {
@@ -293,7 +442,7 @@ async function handleApi(req, res, url) {
     const pathname = url.pathname;
     if (req.method === "GET" && pathname === "/api/products") {
         const reserved = reservedProductIds(readOrders());
-        return sendJson(res, 200, readProducts().filter(item => item.available && !reserved.has(item.id)));
+        return sendJson(res, 200, readProducts().filter(item => item.available !== false && !reserved.has(item.id)));
     }
     if (req.method === "POST" && pathname === "/api/orders") {
         if (!checkSameOrigin(req)) return sendJson(res, 403, { error: "Request origin rejected." });
@@ -306,13 +455,17 @@ async function handleApi(req, res, url) {
         const phone = typeof customer.phone === "string" ? customer.phone.trim() : "";
         const address = typeof customer.address === "string" ? customer.address.trim() : "";
         const notes = typeof customer.notes === "string" ? customer.notes.trim() : "";
+        const paymentMethod = body.paymentMethod;
+        if (!ALLOWED_PAYMENT_METHODS.has(paymentMethod)) {
+            return sendJson(res, 400, { error: "Choose M-Pesa, cash at pickup or pay on delivery." });
+        }
         if (!name || name.length > 100) {
             return sendJson(res, 400, { error: "Enter your name (up to 100 characters)." });
         }
         if (!/^[+0-9()\-\s]{7,24}$/.test(phone) || phone.replace(/\D/g, "").length < 7) {
             return sendJson(res, 400, { error: "Enter a valid phone number." });
         }
-        if (!address || address.length > 500) {
+        if ((paymentMethod !== "cash_pickup" && !address) || address.length > 500) {
             return sendJson(res, 400, { error: "Enter a delivery address (up to 500 characters)." });
         }
         if (notes.length > 500) {
@@ -337,6 +490,7 @@ async function handleApi(req, res, url) {
             reference: crypto.randomBytes(4).toString("hex").toUpperCase(),
             createdAt: new Date().toISOString(),
             status: "pending",
+            paymentMethod,
             customer: { name, phone, address, notes },
             items: selectedProducts.map(product => ({
                 id: product.id,
@@ -351,7 +505,8 @@ async function handleApi(req, res, url) {
         return sendJson(res, 201, {
             reference: order.reference,
             status: order.status,
-            subtotal: order.subtotal
+            subtotal: order.subtotal,
+            paymentMethod: order.paymentMethod
         });
     }
     if (req.method === "GET" && pathname === "/api/admin/session") {
@@ -423,7 +578,8 @@ async function handleApi(req, res, url) {
         }
         if (req.method === "POST" && pathname === "/api/admin/products") {
             const body = await readJson(req);
-            const product = { id: crypto.randomUUID(), ...validateProduct(body) };
+            const validated = await validateProduct(body);
+            const product = { id: crypto.randomUUID(), ...validated };
             const products = readProducts();
             products.unshift(product);
             writeProducts(products);
@@ -436,18 +592,45 @@ async function handleApi(req, res, url) {
             if (index < 0) return sendJson(res, 404, { error: "Item not found." });
             if (req.method === "PUT") {
                 const body = await readJson(req);
-                products[index] = {
-                    id: products[index].id,
-                    ...validateProduct(body, products[index])
-                };
+                const previous = products[index];
+                const validated = await validateProduct(body, previous);
+                const updated = { id: previous.id, ...validated };
+                products[index] = updated;
                 writeProducts(products);
-                return sendJson(res, 200, products[index]);
+                if (previous.imagePublicId && previous.imagePublicId !== updated.imagePublicId) {
+                    try {
+                        await deleteCloudinaryImage(previous.imagePublicId);
+                    } catch (error) {
+                        products[index] = previous;
+                        writeProducts(products);
+                        if (updated.imagePublicId) {
+                            try {
+                                await deleteCloudinaryImage(updated.imagePublicId);
+                            } catch (cleanupError) {
+                                console.error("Could not clean up the replacement Cloudinary image:", cleanupError.message);
+                            }
+                        }
+                        throw error;
+                    }
+                } else if (previous.image !== updated.image) {
+                    removeLegacyUploadFiles(previous.image);
+                }
+                return sendJson(res, 200, updated);
             }
             if (req.method === "DELETE") {
-                const [removed] = products.splice(index, 1);
+                const removed = products[index];
+                products.splice(index, 1);
                 writeProducts(products);
-                if (removed.image && removed.image.startsWith("/assets/uploads/")) {
-                    fs.rmSync(path.join(UPLOAD_DIR, path.basename(removed.image)), { force: true });
+                try {
+                    if (removed.imagePublicId) {
+                        await deleteCloudinaryImage(removed.imagePublicId);
+                    } else {
+                        removeLegacyUploadFiles(removed.image);
+                    }
+                } catch (error) {
+                    products.splice(index, 0, removed);
+                    writeProducts(products);
+                    throw error;
                 }
                 return sendJson(res, 200, { deleted: true });
             }
@@ -476,6 +659,10 @@ const server = http.createServer((req, res) => {
         return;
     }
     serveStatic(req, res, url.pathname);
+});
+
+migrateLegacyProductImages().catch(error => {
+    console.error("Could not migrate existing product images to Cloudinary; existing records and local files were retained:", error.message);
 });
 
 server.listen(Number(process.env.PORT) || 4173, "0.0.0.0", () => {

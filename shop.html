@@ -24,7 +24,12 @@
     </nav>
 </header>
 <main>
-    <section class="page-hero"><p class="hero-kicker">PRE-LOVED FASHION</p><h1>SHOP JOY THRIFT</h1></section>
+    <section class="page-hero"><p class="hero-kicker">PRE-LOVED FASHION</p><h1>SHOP ALL STOCK</h1></section>
+    <section class="shop-inventory">
+        <h2>Available pieces</h2>
+        <div class="products-grid" id="shopProducts" aria-live="polite"></div>
+    </section>
+    <h2 class="shop-category-title">SHOP BY CATEGORY</h2>
     <section class="page-grid">
         <article class="page-card"><img src="assets/images/category-tops.jpg" alt="Tops"><h2>Tops</h2><p>Browse available tops</p><a href="category-tops.html">Shop Tops →</a></article>
         <article class="page-card"><img src="assets/images/category-dresses.jpg" alt="Dresses"><h2>Dresses</h2><p>Browse available dresses</p><a href="category-dresses.html">Shop Dresses →</a></article>
@@ -35,5 +40,8 @@
     </section>
 </main>
 <footer class="footer"><div class="footer-bottom"><p>© 2026 JOY THRIFT. ALL RIGHTS RESERVED.</p></div></footer>
+<script>
+window.addEventListener("DOMContentLoaded", () => renderProducts("shopProducts"));
+</script>
 </body>
 </html>

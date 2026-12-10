@@ -52,6 +52,12 @@ async function loadAdminOrders() {
             return;
         }
         orderList.innerHTML = orders.map(order => {
+            const paymentLabels = {
+                mpesa: "M-Pesa",
+                cash_pickup: "Cash at pickup",
+                pay_on_delivery: "Pay on delivery"
+            };
+            const paymentMethod = paymentLabels[order.paymentMethod] || "Not recorded";
             const actions = order.status === "pending"
                 ? `<button type="button" data-order-status="confirmed" data-order-id="${escapeHtml(order.id)}">CONFIRM</button><button type="button" data-order-status="cancelled" data-order-id="${escapeHtml(order.id)}">CANCEL</button>`
                 : order.status === "confirmed"
@@ -65,7 +71,8 @@ async function loadAdminOrders() {
                     </div>
                     <p>${escapeHtml(new Date(order.createdAt).toLocaleString())}</p>
                     <p><strong>${escapeHtml(order.customer.name)}</strong> · <a href="tel:${escapeHtml(order.customer.phone)}">${escapeHtml(order.customer.phone)}</a></p>
-                    <p><strong>Delivery address:</strong> ${escapeHtml(order.customer.address)}</p>
+                    <p><strong>${order.paymentMethod === "cash_pickup" ? "Pickup area" : "Delivery address"}:</strong> ${escapeHtml(order.customer.address || (order.paymentMethod === "cash_pickup" ? "To arrange" : "Not provided"))}</p>
+                    <p><strong>Payment method:</strong> ${escapeHtml(paymentMethod)}</p>
                     ${order.customer.notes ? `<p><strong>Note:</strong> ${escapeHtml(order.customer.notes)}</p>` : ""}
                     <ul>${order.items.map(item => `<li>${escapeHtml(item.name)} — ${formatPrice(item.price)}</li>`).join("")}</ul>
                     <p><strong>Items total:</strong> ${formatPrice(order.subtotal)} · delivery fee to confirm</p>
