@@ -331,5 +331,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(Number(process.env.PORT) || 4173, "0.0.0.0", () => {
-    console.log(`LOOP THRIFT server listening on port ${Number(process.env.PORT) || 4173}`);
+    console.log(`JOY THRIFT server listening on port ${Number(process.env.PORT) || 4173}`);
 });

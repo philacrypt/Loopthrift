@@ -38,7 +38,7 @@ function formatPrice(price) {
 }
 
 function getWhatsAppLink(item) {
-    const message = `Hi Loop Thrift! I would like to ask about ${item.name}, priced at ${formatPrice(item.price)}. Is it available?`;
+    const message = `Hi Joy Thrift! I would like to ask about ${item.name}, priced at ${formatPrice(item.price)}. Is it available?`;
     return `https://wa.me/254790152302?text=${encodeURIComponent(message)}`;
 }
 
