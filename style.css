@@ -173,7 +173,7 @@ button {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center;
+    object-position: center 18%;
     filter: sepia(.14) saturate(.85);
 }
 
