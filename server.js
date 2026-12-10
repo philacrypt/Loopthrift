@@ -48,11 +48,11 @@ const sessions = new Map();
 const loginAttempts = new Map();
 
 if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 12) {
-    console.error("Set ADMIN_PASSWORD to a unique password of at least 12 characters in .env.");
+    console.error("Set ADMIN_PASSWORD to a unique password of at least 12 characters in the environment (Render Environment settings or local .env).");
     process.exit(1);
 }
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
-    console.error("Set SESSION_SECRET to a random secret of at least 32 characters in .env.");
+    console.error("Set SESSION_SECRET to a random secret of at least 32 characters in the environment (Render Environment settings or local .env).");
     process.exit(1);
 }
 
