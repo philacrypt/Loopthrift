@@ -1,9 +1,10 @@
 const cloudinary = require("cloudinary").v2;
 
 cloudinary.config({
-    cloud_name: "PHYNEX-PRODUCTION",
-    api_key: "771447172969484",
-    api_secret: "J5Rbu2bw_kS_Cu5o6wJX-2PNvng"
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true
 });
 
 module.exports = cloudinary;

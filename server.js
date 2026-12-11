@@ -3,7 +3,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
-const cloudinary = require("cloudinary").v2;
 
 const scrypt = promisify(crypto.scrypt);
 const ROOT = __dirname;
@@ -21,6 +20,7 @@ function loadEnvFile() {
 
 loadEnvFile();
 
+const cloudinary = require("./admin/config/cloudinary");
 const cloudinaryEnvironmentKeys = [
     "CLOUDINARY_CLOUD_NAME",
     "CLOUDINARY_API_KEY",
@@ -28,14 +28,7 @@ const cloudinaryEnvironmentKeys = [
 ];
 const cloudinaryConfigured = cloudinaryEnvironmentKeys.every(key => Boolean(process.env[key]));
 const cloudinaryPartiallyConfigured = cloudinaryEnvironmentKeys.some(key => Boolean(process.env[key]));
-if (cloudinaryConfigured) {
-    cloudinary.config({
-        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-        api_key: process.env.CLOUDINARY_API_KEY,
-        api_secret: process.env.CLOUDINARY_API_SECRET,
-        secure: true
-    });
-} else if (cloudinaryPartiallyConfigured) {
+if (cloudinaryPartiallyConfigured && !cloudinaryConfigured) {
     console.error("Cloudinary uploads are disabled: configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET together.");
 }
 
