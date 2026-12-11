@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin | JOY THRIFT</title>
     <link rel="stylesheet" href="../style.css?v=2">
+    <link rel="stylesheet" href="../vendor/leaflet.css">
     <script src="../script.js?v=2" defer></script>
     <script src="../inventory.js?v=2" defer></script>
+    <script src="../vendor/leaflet.js" defer></script>
+    <script src="../store-map.js" defer></script>
     <script src="../admin.js?v=2" defer></script>
 </head>
 <body>
@@ -50,15 +53,44 @@
                 </label>
                 <label>Size / condition<input id="itemSize" maxlength="120" placeholder="Size M - excellent condition"></label>
                 <label>Photo (JPG, PNG or WebP, max 3 MB)<input id="itemImage" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <label class="checkbox-label"><input id="itemOnOffer" type="checkbox"> Put this item on offer</label>
+                <label>Offer price (KSh)<input id="itemOfferPrice" type="number" min="0" step="1" placeholder="Leave blank when not on offer"></label>
                 <label class="checkbox-label"><input id="itemAvailable" type="checkbox" checked> Available for sale</label>
                 <button class="cart-button" type="submit" id="saveItem">SAVE ITEM</button>
                 <button class="cancel-button" type="button" id="cancelEdit" hidden>CANCEL EDIT</button>
             </form>
             <section class="admin-list"><h2>Current inventory</h2><div id="adminItems"></div></section>
         </section>
+        <section class="content-wrap">
+            <article class="content-card shop-settings-card">
+                <h2>Shop location & free delivery</h2>
+                <p>Click the exact shop location on the map. Customers see this pin. Free delivery applies within the radius; set farther delivery fees on each order.</p>
+                <div id="adminStoreMap" class="store-map admin-store-map" aria-label="Choose the shop location on the map"></div>
+                <p id="adminMapCoordinates" role="status">No shop location has been saved yet.</p>
+                <form id="shopSettingsForm" class="admin-form settings-form">
+                    <label>Free delivery radius (km)<input id="freeDeliveryRadiusKm" type="number" min="0.1" max="100" step="0.1" required value="5"></label>
+                    <button class="cart-button" type="submit">SAVE LOCATION & DELIVERY AREA</button>
+                    <p id="shopSettingsMessage" role="status"></p>
+                </form>
+            </article>
+        </section>
         <section class="content-wrap admin-orders">
             <h2>Customer orders</h2>
             <div id="adminOrders"></div>
+        </section>
+        <section class="content-wrap admin-data-grid">
+            <section class="admin-list">
+                <h2>Customers</h2>
+                <div id="adminCustomers"></div>
+            </section>
+            <section class="admin-list">
+                <h2>Customer reviews</h2>
+                <div id="adminReviews"></div>
+            </section>
+            <section class="admin-list">
+                <h2>Recent activity</h2>
+                <div id="adminActivity"></div>
+            </section>
         </section>
     </section>
 </main>

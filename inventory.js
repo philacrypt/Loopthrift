@@ -37,6 +37,22 @@ function formatPrice(price) {
     return `KSh ${Number(price).toLocaleString("en-KE")}`;
 }
 
+function getProductPrice(item) {
+    const hasOffer = item.offerPrice !== null && item.offerPrice !== undefined && item.offerPrice !== "";
+    const offerPrice = hasOffer ? Number(item.offerPrice) : NaN;
+    return Number.isFinite(offerPrice) && offerPrice >= 0 && offerPrice < Number(item.price)
+        ? offerPrice
+        : Number(item.price);
+}
+
+function formatProductPrice(item) {
+    const price = getProductPrice(item);
+    if (price < Number(item.price)) {
+        return `<span class="offer-price">${formatPrice(price)}</span> <del>${formatPrice(item.price)}</del>`;
+    }
+    return formatPrice(price);
+}
+
 function getWhatsAppLink(item) {
     const message = `Hi Joy Thrift! I would like to ask about ${item.name}, priced at ${formatPrice(item.price)}. Is it available?`;
     return `https://wa.me/254790152302?text=${encodeURIComponent(message)}`;
@@ -60,7 +76,8 @@ function renderProductCard(item) {
             </button>
             <div class="product-info">
                 <h3><button class="product-name" type="button" data-open-product="${id}">${name}</button></h3>
-                <p>${formatPrice(item.price)}</p>
+                <p>${formatProductPrice(item)}</p>
+                ${getProductPrice(item) < Number(item.price) ? '<span class="offer-badge">ON OFFER</span>' : ""}
                 ${item.size ? `<small>${escapeHtml(item.size)}</small>` : ""}
                 <button class="add-to-cart" type="button" data-add-to-cart="${id}">ADD TO CART</button>
             </div>
@@ -94,7 +111,8 @@ function openProductDetails(id) {
             <div class="product-dialog-info">
                 <p class="hero-kicker">${escapeHtml(item.category)}</p>
                 <h2 id="productDialogTitle">${escapeHtml(item.name)}</h2>
-                <p class="product-dialog-price">${formatPrice(item.price)}</p>
+                <p class="product-dialog-price">${formatProductPrice(item)}</p>
+                ${getProductPrice(item) < Number(item.price) ? '<span class="offer-badge">ON OFFER</span>' : ""}
                 ${item.size ? `<p><strong>Size / condition:</strong> ${escapeHtml(item.size)}</p>` : ""}
                 <button class="add-to-cart" type="button" data-add-to-cart="${escapeHtml(item.id)}">ADD TO CART</button>
                 <button class="cart-button product-buy-now" type="button" data-buy-now="${escapeHtml(item.id)}">BUY NOW</button>
@@ -129,14 +147,17 @@ document.addEventListener("click", event => {
     }
 });
 
-async function renderProducts(containerId, category) {
+async function renderProducts(containerId, category, offersOnly = false) {
     const container = document.getElementById(containerId);
     if (!container) return;
 
     container.innerHTML = '<div class="empty-inventory"><p>Loading available clothing…</p></div>';
     try {
         const products = await getInventory();
-        const items = products.filter(item => !category || item.category === category);
+        const items = products.filter(item =>
+            (!category || item.category === category) &&
+            (!offersOnly || getProductPrice(item) < Number(item.price))
+        );
         if (!items.length) {
             container.innerHTML = '<div class="empty-inventory"><h3>New stock coming soon</h3><p>Please check back or contact us on WhatsApp.</p></div>';
             return;

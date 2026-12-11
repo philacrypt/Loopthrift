@@ -1998,6 +1998,188 @@ button {
     }
 }
 
+.shop-offers-section,
+.customer-reviews-section {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 45px 4%;
+}
+
+.shop-offers-section .section-title,
+.customer-reviews-section .section-title {
+    margin-bottom: 20px;
+}
+
+.offer-price {
+    color: var(--burgundy);
+    font-weight: 800;
+}
+
+.product-info del,
+.product-dialog-price del {
+    margin-left: 5px;
+    color: var(--muted);
+    font-size: .85em;
+    font-weight: 400;
+}
+
+.offer-badge {
+    display: inline-block;
+    margin: 0 0 8px;
+    padding: 4px 7px;
+    background: var(--burgundy);
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.review-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, .85fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.review-form {
+    margin: 0;
+}
+
+.review-form textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #d7cbb9;
+    font: inherit;
+    resize: vertical;
+}
+
+.public-reviews {
+    display: grid;
+    gap: 12px;
+}
+
+.public-review-card,
+.review-empty,
+.customer-card,
+.activity-item,
+.admin-review-card {
+    padding: 16px;
+    border: 1px solid #ddd0be;
+    background: white;
+}
+
+.public-review-card p {
+    margin: 0 0 10px;
+    line-height: 1.6;
+}
+
+.public-review-card strong,
+.public-review-card small {
+    display: block;
+}
+
+.public-review-card small {
+    margin-top: 4px;
+    color: var(--muted);
+}
+
+.review-stars {
+    color: var(--burgundy);
+    letter-spacing: 2px;
+}
+
+.store-map {
+    width: 100%;
+    min-height: 300px;
+    border: 1px solid #ddd0be;
+    background: #eee4d7;
+}
+
+.admin-store-map {
+    height: 360px;
+    margin: 16px 0;
+}
+
+.public-location-card {
+    margin-top: 24px;
+}
+
+.settings-form {
+    max-width: 420px;
+}
+
+.admin-data-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.admin-data-grid > section:last-child {
+    grid-column: 1 / -1;
+}
+
+.admin-data-grid h2 {
+    margin-bottom: 12px;
+    font-family: 'Playfair Display', serif;
+    font-size: 25px;
+}
+
+.customer-card,
+.activity-item,
+.admin-review-card {
+    margin-bottom: 10px;
+    overflow-wrap: anywhere;
+}
+
+.customer-card p,
+.activity-item p,
+.admin-review-card p {
+    margin: 5px 0;
+}
+
+.activity-item small,
+.customer-card small {
+    color: var(--muted);
+}
+
+.order-delivery-fee {
+    display: grid;
+    grid-template-columns: minmax(100px, 180px) auto;
+    align-items: end;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.order-delivery-fee label {
+    display: grid;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.order-delivery-fee input {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #d7cbb9;
+}
+
+.order-delivery-fee button {
+    padding: 9px;
+    border: 1px solid var(--burgundy);
+    background: var(--olive);
+    color: white;
+    cursor: pointer;
+}
+
+.admin-stock-state {
+    display: inline-block;
+    margin: 5px 0;
+    color: var(--burgundy);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
 /* ACCESSIBILITY */
 
 @media (prefers-reduced-motion: reduce) {
@@ -2007,5 +2189,30 @@ button {
         scroll-behavior: auto !important;
         transition-duration: .01ms !important;
         animation-duration: .01ms !important;
+    }
+
+    @media (max-width: 650px) {
+        .review-layout,
+        .admin-data-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .admin-data-grid > section:last-child {
+            grid-column: auto;
+        }
+
+        .admin-store-map {
+            height: 300px;
+        }
+
+        .public-location-card {
+            margin-left: 0;
+            margin-right: 0;
+            padding: 24px 18px;
+        }
+
+        .order-delivery-fee {
+            grid-template-columns: 1fr;
+        }
     }
 }

@@ -15,7 +15,7 @@ async function render(value="") {
  try {
   products = await getInventory();
   const matches = products.filter(p => (p.name+" "+p.category).toLowerCase().includes(query));
-  results.innerHTML = matches.length ? matches.map(p => `<article class="search-result">${p.image ? `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}">` : ""}<h2>${escapeHtml(p.name)}</h2><p>${formatPrice(p.price)} · ${escapeHtml(p.size || "Size not listed")}</p><button class="add-to-cart" type="button" data-add-to-cart="${escapeHtml(p.id)}">ADD TO CART</button></article>`).join("") : "<p>No matches found.</p>";
+  results.innerHTML = matches.length ? matches.map(renderProductCard).join("") : "<p>No matches found.</p>";
  } catch (error) {
   results.innerHTML = `<p>${escapeHtml(error.message)}</p>`;
  }
@@ -23,7 +23,7 @@ async function render(value="") {
 box.addEventListener("input", () => {
  const query = box.value.toLowerCase().trim();
  const matches = products.filter(p => (p.name+" "+p.category).toLowerCase().includes(query));
- results.innerHTML = matches.length ? matches.map(p => `<article class="search-result">${p.image ? `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}">` : ""}<h2>${escapeHtml(p.name)}</h2><p>${formatPrice(p.price)} · ${escapeHtml(p.size || "Size not listed")}</p><button class="add-to-cart" type="button" data-add-to-cart="${escapeHtml(p.id)}">ADD TO CART</button></article>`).join("") : "<p>No matches found.</p>";
+ results.innerHTML = matches.length ? matches.map(renderProductCard).join("") : "<p>No matches found.</p>";
 });
 render();
 </script>

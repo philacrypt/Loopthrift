@@ -1,6 +1,9 @@
 .env
 data/products.json
 data/orders.json
+data/reviews.json
+data/activity.json
+data/settings.json
 assets/uploads/*
 !assets/uploads/.gitkeep
 node_modules/
